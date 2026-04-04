@@ -1,27 +1,62 @@
-def parse_intent(text):
-    text = text.lower()
+import os
+import json
 
-    intent = "search_cars"
+try:
+    from openai import OpenAI
+    client = OpenAI(api_key="your-api-key")  # keep or remove later
+    USE_LLM = True
+except:
+    USE_LLM = False
+
+
+def parse_intent(user_input):
+
+    if USE_LLM:
+        try:
+            prompt = f"""
+            Extract car search parameters from this query:
+
+            Query: "{user_input}"
+
+            Return ONLY JSON:
+            {{
+              "brand": null or string,
+              "max_price": null or number,
+              "min_mileage": null or number,
+              "car_type": null or string
+            }}
+            """
+
+            response = client.chat.completions.create(
+                model="gpt-4.1-mini",
+                messages=[{"role": "user", "content": prompt}]
+            )
+
+            content = response.choices[0].message.content.strip()
+
+            return "search_cars", json.loads(content)
+
+        except Exception as e:
+            print("LLM failed, using fallback:", e)
+
+    # 🔥 FALLBACK LOGIC (always works)
+    text = user_input.lower()
     params = {}
 
-    # Brand detection
     if "toyota" in text:
         params["brand"] = "Toyota"
-    elif "honda" in text:
+    if "honda" in text:
         params["brand"] = "Honda"
-    elif "bmw" in text:
+    if "bmw" in text:
         params["brand"] = "BMW"
 
-    # Price detection
-    if "under" in text:
+    if "under" in text or "cheap" in text:
         params["max_price"] = 30000
 
-    # Mileage detection
     if "mileage" in text or "best" in text:
         params["min_mileage"] = 25
 
-    # Type detection
     if "suv" in text:
         params["car_type"] = "SUV"
 
-    return intent, params
+    return "search_cars", params
