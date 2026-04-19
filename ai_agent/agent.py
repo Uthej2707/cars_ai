@@ -6,58 +6,82 @@ from openai import OpenAI
 # ✅ OpenRouter Client
 client = OpenAI(
     base_url="https://openrouter.ai/api/v1",
-    api_key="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"
+    api_key=""   # ⚠️ don't expose publicly
 )
 
 
-# 🔹 Generate AI response (IMPROVED PROMPT)
+# 🔹 Generate AI response (STRICT + DEBUG + SAFE)
 def generate_answer(query, cars):
 
     if not cars:
         return "No relevant cars found."
 
+    # Build clean structured context
     context = ""
-
-    for car in cars:
-        brand = car.get("brand", "")
-        model = car.get("model", "")
-        year = car.get("year") or ""
-        price = car.get("price") or ""
-        mileage = car.get("mileage") or ""
-        car_type = car.get("type") or ""
-
+    for i, car in enumerate(cars[:10], 1):
         context += (
-            f"{brand} {model} {year}, "
-            f"price ${price}, mileage {mileage} mpg, "
-            f"type {car_type}.\n"
+            f"{i}. {car.get('brand')} {car.get('model')} "
+            f"(Year: {car.get('year')}, Price: ${car.get('price')}, "
+            f"Mileage: {car.get('mileage')}, Fuel: {car.get('fuel_type')})\n"
         )
+
     prompt = f"""
-You are an expert car advisor.
+You are a STRICT car assistant.
 
-Based on the following cars:
+RULES:
+- ONLY use cars from the list below
+- DO NOT add new cars
+- DO NOT guess or hallucinate
+- If data missing → say "Not available"
 
+User Query:
+{query}
+
+Cars:
 {context}
 
-Answer the question:
-"{query}"
-
-Give:
-- Best recommendations
-- Explain WHY each car is good
-- Keep it natural and user-friendly
+Task:
+- Recommend best cars
+- Explain briefly WHY
+- Keep answer short
 """
 
-    response = client.chat.completions.create(
-        model="openai/gpt-oss-20b:free",
-        messages=[{"role": "user", "content": prompt}]
-    )
+    try:
+        print("🚀 Calling LLM...")
 
-    return response.choices[0].message.content
+        response = client.chat.completions.create(
+            model="openai/gpt-oss-20b:free",   # ✅ your model
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        print("✅ LLM SUCCESS")
+
+        return response.choices[0].message.content
+
+    except Exception as e:
+        print("❌ LLM ERROR:", e)
+
+        # 🔥 fallback (VERY IMPORTANT)
+        return fallback_response(cars)
+
+
+# 🔹 Fallback (NO LLM)
+def fallback_response(cars):
+
+    response = "Here are some cars:\n\n"
+
+    for i, car in enumerate(cars[:10], 1):
+        response += (
+            f"{i}. {car['brand']} {car['model']} - "
+            f"${car['price']} | {car['mileage']} km driven\n"
+        )
+
+    return response
 
 
 # 🔹 Detect semantic queries
 def is_semantic_query(user_input):
-    keywords = ["best", "comfortable", "long", "family", "luxury", "road", "trip"]
+    keywords = ["best", "comfortable", "long", "family", "luxury", "trip"]
 
     return any(word in user_input.lower() for word in keywords)
 
@@ -73,9 +97,10 @@ def run_agent(user_input):
     if is_semantic_query(user_input):
         print("DEBUG: Using HYBRID SEARCH")
 
+        # ✅ FIX: remove "filters"
         results = mcp_router("hybrid_search", {
             "query": user_input,
-            "filters": params
+            **params
         })
 
     else:
@@ -83,11 +108,9 @@ def run_agent(user_input):
 
         results = mcp_router("search_cars", params)
 
-    # Step 3: No results case
+    # Step 3: No results
     if not results:
         return "No cars found based on your request."
 
-    # Step 4: Generate LLM response
-    answer = generate_answer(user_input, results)
-
-    return answer
+    # Step 4: Generate answer
+    return generate_answer(user_input, results)

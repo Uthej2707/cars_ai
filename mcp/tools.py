@@ -1,6 +1,7 @@
 from backend.car_service import fetch_cars
 from database.db import SessionLocal
 
+
 def search_cars_api(params):
     db = SessionLocal()
 
@@ -9,7 +10,7 @@ def search_cars_api(params):
         brand=params.get("brand"),
         max_price=params.get("max_price"),
         min_mileage=params.get("min_mileage"),
-        car_type=params.get("car_type")
+        fuel_type=params.get("fuel_type")   # ✅ FIX
     )
 
     db.close()
@@ -19,8 +20,9 @@ def search_cars_api(params):
             "brand": car.brand,
             "model": car.model,
             "price": car.price,
-            "mileage": car.mileage,
-            "car_type": car.car_type
+            "mileage": car.km_driven,       # ✅ FIX
+            "year": car.make_year,          # ✅ FIX
+            "fuel_type": car.fuel_type      # ✅ NEW
         }
         for car in cars
     ]

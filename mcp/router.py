@@ -24,7 +24,7 @@ def mcp_router(intent, params):
             brand=params.get("brand"),
             max_price=params.get("max_price"),
             min_mileage=params.get("min_mileage"),
-            car_type=params.get("car_type")
+            fuel_type=params.get("fuel_type")   # ✅ FIX HERE
         )
 
     return []
