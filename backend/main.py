@@ -1,12 +1,11 @@
 from fastapi import FastAPI, Depends
 from sqlalchemy.orm import Session
 from database.db import SessionLocal
-from models.car import Car
 
-# ✅ FIRST create app
+# ✅ Create FastAPI app
 app = FastAPI()
 
-# ✅ THEN add CORS (if you added earlier)
+# ✅ Add CORS Middleware
 from fastapi.middleware.cors import CORSMiddleware
 
 app.add_middleware(
@@ -17,14 +16,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ✅ THEN import router
+# ✅ Import routers
 from backend.ai_api import router as ai_router
 
-# ✅ THEN include router
+# ✅ Include routers
 app.include_router(ai_router)
 
 
-# DB Dependency
+# ✅ DB Dependency
 def get_db():
     db = SessionLocal()
     try:
@@ -33,6 +32,11 @@ def get_db():
         db.close()
 
 
+# ✅ Import service layer (IMPORTANT)
+from backend.car_service import fetch_cars
+
+
+# ✅ Cars API (Clean + Structured)
 @app.get("/cars")
 def get_cars(
     brand: str = None,
@@ -41,18 +45,24 @@ def get_cars(
     car_type: str = None,
     db: Session = Depends(get_db)
 ):
-    query = db.query(Car)
+    cars = fetch_cars(
+        db,
+        brand=brand,
+        max_price=max_price,
+        min_mileage=min_mileage,
+        car_type=car_type
+    )
 
-    if brand:
-        query = query.filter(Car.brand.ilike(f"%{brand}%"))
-
-    if max_price:
-        query = query.filter(Car.price <= max_price)
-
-    if min_mileage:
-        query = query.filter(Car.mileage >= min_mileage)
-
-    if car_type:
-        query = query.filter(Car.type.ilike(f"%{car_type}%"))
-
-    return query.all()
+    # ✅ Convert DB objects → JSON response
+    return [
+        {
+            "id": car.id,
+            "brand": car.brand,
+            "model": car.model,
+            "year": car.year,
+            "price": car.price,
+            "mileage": car.mileage,
+            "car_type": car.car_type
+        }
+        for car in cars
+    ]
